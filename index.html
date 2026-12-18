@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GHOST//ASSISTANT Availability Popup — UI Implementation Audit</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a20;
+    --panel-2: #1d2028;
+    --line: #2a2e38;
+    --text: #e9ecf2;
+    --muted: #a3aab8;
+    --dim: #7d8594;
+    --accent: #8fb9ff;
+    --warn: #f0b37a;
+    --bad: #f29aa6;
+    --good: #8fd3b6;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+    font-size: 15px;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: var(--mono); }
+  code { color: #d6e0f2; background: #1c2029; border: 1px solid #2a2f3a; padding: 1px 5px; border-radius: 5px; font-size: 0.9em; }
+  pre { background: #12151b; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; color: #d8deea; }
+  header {
+    padding: 44px 24px 28px;
+    background: radial-gradient(1000px 400px at 20% -10%, #202736 0%, #14171e 55%, #0f1115 100%);
+    border-bottom: 1px solid var(--line);
+  }
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 0 24px; }
+  header .wrap { padding: 0 0; }
+  h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: -0.02em; line-height: 1.2; }
+  .subtitle { color: var(--muted); font-size: 15px; max-width: 920px; margin: 0 0 18px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #343a47; color: #cdd5e3; background: #1a1e27; }
+  .badge.warn { border-color: #5a432c; color: #f2c291; background: #241b12; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(15,17,21,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  nav.toc .wrap { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 10px; padding-bottom: 10px; }
+  nav.toc a { color: var(--muted); font-size: 13px; }
+  main { padding: 28px 0 60px; }
+  section { margin: 0 0 40px; scroll-margin-top: 54px; }
+  h2 { font-size: 22px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); letter-spacing: -0.01em; }
+  h3 { font-size: 16px; margin: 24px 0 10px; color: #dfe5ef; }
+  h4 { font-size: 14px; margin: 18px 0 8px; color: #cfd7e5; }
+  p { margin: 8px 0 12px; }
+  ul, ol { margin: 8px 0 14px; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .muted { color: var(--muted); }
+  .dim { color: var(--dim); font-size: 13px; }
+  .grid { display: grid; gap: 14px; }
+  .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h3 { margin: 0 0 6px; font-size: 14px; color: var(--muted); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+  .card .big { font-size: 20px; font-weight: 650; margin: 2px 0 4px; color: #f3f6fb; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .callout { border-left: 3px solid #4d6fa8; background: #141a24; padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 14px 0; color: #d7dfed; }
+  .callout.warn { border-left-color: #a8743f; background: #1d1812; color: #ecd8c3; }
+  .callout.bad { border-left-color: #9a4f5a; background: #1f1418; color: #f0cfd5; }
+  .callout.good { border-left-color: #4e8a72; background: #121c19; color: #cfe7dd; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #232732; }
+  th { color: #cbd3e1; background: #171b22; font-weight: 600; border-top: 1px solid var(--line); }
+  tr:hover td { background: #14181f; }
+  td code, th code { font-size: 12px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+  .tag.ok { color: #b7e4d1; background: #173026; border: 1px solid #2c5a47; }
+  .tag.no { color: #f0bdc5; background: #32181e; border: 1px solid #5e2c37; }
+  .tag.warn { color: #f0d1ad; background: #332416; border: 1px solid #634528; }
+  .tag.info { color: #c5d9ff; background: #172338; border: 1px solid #2e456f; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid rgba(255,255,255,.22); }
+  .nowrap { white-space: nowrap; }
+  figure { margin: 14px 0 20px; }
+  figure img { display: block; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #13161c; }
+  figcaption { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+  .shot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .shot { background: #13161c; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .shot img { width: 100%; display: block; border-radius: 6px; }
+  .shot .cap { font-size: 12px; color: var(--muted); padding: 6px 2px 0; }
+  .icon-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .icon-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .icon-card .top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .icon-card .top img.actual { width: 44px; height: 44px; flex: 0 0 44px; background: #22252c; border-radius: 9px; border: 1px solid #303543; }
+  .icon-card .name { font-weight: 650; font-size: 14px; }
+  .icon-card .id { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .icon-card .master { width: 132px; height: 132px; display: block; background: #20232a; border-radius: 10px; border: 1px solid #2b3040; margin: 6px 0 8px; }
+  .icon-card p { font-size: 12.5px; color: var(--muted); margin: 4px 0; }
+  .kv { font-size: 13px; color: var(--muted); }
+  .kv b { color: var(--text); font-weight: 600; }
+  .rule { height: 1px; background: var(--line); margin: 22px 0; }
+  details { border: 1px solid var(--line); border-radius: 10px; background: #14171d; padding: 10px 12px; margin: 10px 0; }
+  summary { cursor: pointer; color: #cfd8e7; font-weight: 600; font-size: 13.5px; }
+  footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--dim); font-size: 12.5px; }
+  @media (max-width: 900px) {
+    .grid.cols-3 { grid-template-columns: 1fr; }
+    .grid.cols-2, .icon-grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    nav.toc { position: static; }
+    body { background: #fff; color: #111; }
+    .card, .panel, .icon-card, table th, table td, pre, details { background: #fff !important; color: #111 !important; border-color: #ccc !important; }
+    a { color: #0645ad; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>GHOST//ASSISTANT Availability Popup — UI Implementation Audit</h1>
+    <p class="subtitle">Technical and visual audit of the live Windows activity-awareness confirmation dialog and its contextual icon family, produced <strong>before any further redesign</strong>. Investigation and evidence delivery only.</p>
+    <div class="badges">
+      <span class="badge">Audit date: 2026-12-18 (UTC)</span>
+      <span class="badge">Target: <code>ghost-activity.exe</code> · 883,712 bytes · SHA-256 <code>815C8A89…2FE71</code></span>
+      <span class="badge">Test display: 1366×768 @ 96 DPI (100%)</span>
+      <span class="badge warn">No redesign implemented</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#summary">Summary</a>
+    <a href="#implementation">1. Implementation</a>
+    <a href="#icons">2. Icon system</a>
+    <a href="#inventory">3. Inventory</a>
+    <a href="#buttons">4. Buttons &amp; semantics</a>
+    <a href="#construction">5. Visual construction</a>
+    <a href="#evidence">6. Visual evidence</a>
+    <a href="#recommendations">7. Recommendations</a>
+    <a href="#limitations">8. Limitations</a>
+    <a href="#manifest">9. Evidence manifest</a>
+  </div>
+</nav>
+
+<main>
+<div class="wrap">
+
+<section id="summary">
+  <h2>Executive summary</h2>
+  <div class="grid cols-3">
+    <div class="card">
+      <h3>Stack</h3>
+      <div class="big">C# 5 WinForms + GDI+</div>
+      <p>Single custom <code>Form</code> subclass; per-pixel layered window via <code>UpdateLayeredWindow</code>. No WPF/XAML, no WinUI, no Win32 child controls, no HTML UI.</p>
+    </div>
+    <div class="card">
+      <h3>Glass / blur</h3>
+      <div class="big">Static screen-snapshot blur</div>
+      <p>No DWM acrylic/mica. The region behind the window is captured once, blurred by 26× downsample/upsample, blended at 38% under a 206→220 alpha charcoal tint.</p>
+    </div>
+    <div class="card">
+      <h3>Icons</h3>
+      <div class="big">9 procedural GDI+ kinds</div>
+      <p>Drawn in <code>ActivityIcons</code> as vector paths into a 176×176 ARGB bitmap, then downscaled to 44×44 px at 96 DPI. No SVG, PNG, icon font, or third-party library is used in the dialog.</p>
+    </div>
+    <div class="card">
+      <h3>Buttons</h3>
+      <div class="big">States real; colors inverted</div>
+      <p>Normal, hover, pressed, keyboard focus and transient disabled states are genuinely implemented and live-tested. <strong>“YES — I'm here” is red/crimson</strong>; <strong>“NO — Proceed” is neutral gray</strong> — the affirmative defer button violates the “must NOT be red” requirement.</p>
+    </div>
+    <div class="card">
+      <h3>Live audit checks</h3>
+      <div class="big">8 / 8 PASS</div>
+      <p>Real mouse NO/YES, Tab/arrow/Enter/Space/Escape keyboard control, focus states, and unchanged foreground window. Headless policy suite remains 10/10 PASS.</p>
+    </div>
+    <div class="card">
+      <h3>Visual evidence</h3>
+      <div class="big">30 PNG assets</div>
+      <p>8 dialog captures, 4 comparison sheets, and 18 individual icon files (9 master 176 px + 9 actual 44 px). Captured over a neutral full-screen audit backdrop.</p>
+    </div>
+  </div>
+
+  <div class="callout bad" style="margin-top:16px">
+    <strong>Primary semantic defect.</strong> The left button is affirmative (<em>“I'm here”</em> = awake/present; cancel and defer) and the right button means continue/proceed. The implementation styles the left button crimson purely because it is the “YES” button and the right button neutral because it is “NO”. The button handlers map the actions correctly, but the color treatment contradicts the intended semantics.
+  </div>
+  <div class="callout warn">
+    <strong>Policy clarification.</strong> The availability popup is not a general permission prompt. Compilation, builds, tests, file edits, installs into the isolated clone, packaging, documentation, vault updates, owned-process cleanup and resource inspection are autonomous and must <strong>never</strong> trigger it. Only potentially interruptive interactive operations (launching/restarting an interactive GTA SA window, foreground takeover, display changes, closing user-owned applications, interactive-session control) belong behind it. The icon classifier still contains non-interactive kinds (compile, cleanup, install, installer, edit, test) for visual/test completeness, but there is no code-level guard preventing <code>ask</code> from showing them.
+  </div>
+</section>
+
+<section id="implementation">
+  <h2>1. UI implementation</h2>
+  <table>
+    <thead><tr><th style="width:24%">Question</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Programming language</td><td>C# 5 (uses no newer syntax), compiled with the legacy <code>C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe</code>; runs on .NET Framework 4.8.1 (registry release 534296). One source file: <code>Program.cs</code>.</td></tr>
+      <tr><td>UI framework</td><td>Windows Forms: <code>OverlayForm : System.Windows.Forms.Form</code>. <code>System.Windows.Forms.Timer</code> at 16 ms drives repaint/animation; <code>Application.Run(form)</code> starts the message loop.</td></tr>
+      <tr><td>Rendering technology</td><td>GDI+ / <code>System.Drawing</code>: <code>Graphics</code>, <code>GraphicsPath</code>, <code>LinearGradientBrush</code>, <code>SolidBrush</code>, <code>Pen</code>, <code>StringFormat</code>, <code>ColorMatrix</code>. Every pixel is custom-drawn into a 32bpp ARGB <code>Bitmap</code> each frame.</td></tr>
+      <tr><td>Window creation</td><td><code>OverlayForm</code> constructed directly in <code>Program.Main</code>; <code>FormBorderStyle = None</code>, <code>ShowInTaskbar = false</code>, <code>TopMost = true</code>, <code>StartPosition = Manual</code>. Extended styles set in <code>CreateParams</code>: <code>WS_EX_TOPMOST (0x8) | WS_EX_TOOLWINDOW (0x80) | WS_EX_LAYERED (0x80000) | WS_EX_NOACTIVATE (0x08000000)</code>. <code>ShowWithoutActivation = true</code>; <code>WndProc</code> returns <code>MA_NOACTIVATE</code> to <code>WM_MOUSEACTIVATE</code>. <code>OnShown</code> calls <code>ShowWindow(Handle, 5)</code>, captures the backdrop, pushes the first frame, forces topmost, installs a low-level keyboard hook, and starts the timer.</td></tr>
+      <tr><td>Transparency &amp; blur</td><td>Per-pixel alpha via <code>UpdateLayeredWindow(..., ULW_ALPHA)</code>. <strong>No live blur and no DWM blur/acrylic/mica API.</strong> At <code>OnShown</code>, <code>CaptureBackdrop()</code> calls <code>Graphics.CopyFromScreen</code> for the 460×316 window region, downsamples to <code>pw/26 × ph/26</code> (17×12 px at 96 DPI) using HighQualityBilinear, then upsamples back to 460×316 with HighQualityBicubic. That cached <code>_backdrop</code> is drawn inside the card clip with <code>ColorMatrix</code> alpha <code>0.38</code>, under a top-to-bottom charcoal gradient tint and a white top sheen. It is a <em>static frosted snapshot</em>, not a live backdrop. If capture fails, an opaque charcoal fallback (alpha 226) is used.</td></tr>
+      <tr><td>Positioning &amp; topmost</td><td><code>PositionOnActiveMonitor()</code> starts from <code>Screen.PrimaryScreen.Bounds</code>, resolves the monitor containing the current foreground window with <code>MonitorFromWindow(fg, 2)</code> + <code>GetMonitorInfo</code>, then centers using <code>(bounds.Width - _pw)/2</code>, <code>(bounds.Height - _ph)/2</code>. <code>ForceTopMost()</code> calls <code>SetWindowPos(HWND_TOPMOST, …, SWP_NOACTIVATE | SWP_SHOWWINDOW)</code> twice; reasserted about every 350 ms in <code>OnTick</code>. Position is fixed at construction.</td></tr>
+      <tr><td>Native or custom controls</td><td><strong>100% custom-rendered.</strong> No native <code>BUTTON</code>, <code>STATIC</code>, <code>EDIT</code> or similar HWND controls. Hit testing is manual (rectangles compared in <code>ButtonAt</code> after dividing by <code>_dpi</code>). Focus is a software index, not Windows focus. No UI Automation peers, accessible names, screen-reader support, or standard tab order.</td></tr>
+      <tr><td>Keyboard access</td><td>A thread-global <code>WH_KEYBOARD_LL</code> hook (<code>SetWindowsHookEx(13, …)</code>) intercepts <strong>Tab, Left, Up, Right, Down, Enter, Space and Escape</strong> system-wide while the overlay is visible; all other keys pass through. This lets a <code>WS_EX_NOACTIVATE</code> window react to keys without stealing foreground focus.</td></tr>
+      <tr><td>Mouse access</td><td>Layered window receives mouse messages without activation. Manual <code>OnMouseMove / OnMouseLeave / OnMouseDown / OnMouseUp</code> logic drives hover, pressed and click resolution.</td></tr>
+      <tr><td>DPI</td><td><code>SetProcessDPIAware()</code> (system DPI aware, not per-monitor v2). <code>_dpi = DpiX / 96</code> read once in the constructor, clamped 0.75–3.0. Logical 460×316 window scales to <code>round(460×_dpi) × round(316×_dpi)</code> physical pixels. At 96 DPI it is 460×316.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Exact source files responsible</h3>
+  <table>
+    <thead><tr><th style="width:34%">File (relative to <code>GTA-SA-RE\</code>)</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>tools\ghost-activity\Program.cs</code></td><td>Entire application: P/Invoke layer (<code>Native</code>, lines ~30–100), activity probe, policy/state machine, typography helper (unused by dialog), <code>ActivityIcons</code> (lines ~279–711), <code>OverlayForm</code> (lines ~714–1390), <code>ActivityState</code> (line ~1392+), CLI (<code>Main</code>, line ~1734+). Key UI sections: <code>CreateParams</code> ~798, <code>PositionOnActiveMonitor</code> ~826, <code>CaptureBackdrop</code> ~844, <code>OnShown</code> ~874, <code>OnTick</code> ~934, <code>TriggerChoice</code> ~987, <code>HandleGlobalKey</code> ~1023, mouse handlers ~1066–1112, <code>PushFrame</code> ~1124, <code>Render</code> ~1179, <code>DrawPillButton</code> ~1304.</td></tr>
+      <tr><td><code>tools\ghost-activity\build.ps1</code></td><td>Invokes <code>csc.exe</code>, embeds four legacy fonts and <code>ghost-spider.ico</code> as unused resources, sets <code>/win32icon</code> to the legacy Spider-Man icon, writes <code>ghost-activity.exe</code>.</td></tr>
+      <tr><td><code>tools\ghost-activity\Invoke-GhostActivity.ps1</code></td><td>OpenCode wrapper around <code>ask</code>. Accepts <code>-Task</code>, <code>-Kind</code> (auto/launch/install/compile/restart/test/cleanup/edit/installer/generic), <code>-StateFile</code>, <code>-Force</code>. Header comment now restricts use to interactive operations only.</td></tr>
+      <tr><td><code>ghost-spider-mod\scripts\runtime_launch_test.ps1</code></td><td>Only current product caller found: invokes the wrapper before launching GTA SA. <code>studio\docs\OPENCODE-PROTOCOL.md</code> and project copies also instruct the wrapper for launches/restarts.</td></tr>
+      <tr><td><code>studio\assets\icons\ghost-spider.ico</code></td><td>Legacy Spider-Man icon; still the executable's Win32 icon and still embedded as <code>GhostActivity.Icon.png</code> by <code>build.ps1</code>. <strong>Not used by the dialog</strong> — <code>OverlayForm</code> no longer loads any image resource.</td></tr>
+      <tr><td><code>tools\ghost-activity\audit_ui.ps1</code>, <code>audit_backdrop.ps1</code>, <code>build_audit_sheets.ps1</code></td><td>Audit-only fixtures added for this investigation: live state capture harness, neutral full-screen backdrop fixture, icon/contact-sheet generator. Not part of product runtime.</td></tr>
+      <tr><td><code>tools\ghost-activity\test_policy_headless.ps1</code>, <code>test_activity.ps1</code></td><td>Existing headless policy tests (10 tests) and live policy harness. Not UI implementation.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Render pipeline per frame</h3>
+  <ol>
+    <li><code>OnTick</code> (every ~16 ms) reads monotonic <code>Stopwatch</code> time, updates phase, hover animation values, topmost watchdog, and computes global alpha/scale.</li>
+    <li><code>PushFrame(alpha)</code> clears the reusable ARGB <code>_frame</code>, calls <code>Render(g)</code>, converts to HBITMAP, and invokes <code>UpdateLayeredWindow</code> at the window position/size.</li>
+    <li><code>Render</code> sets anti-alias/high-quality modes, scales by <code>_dpi</code>, applies entrance/exit <code>_scale</code> around the window centre, draws the shadow rings, card clip, blurred backdrop, tint, sheen, rim, icon, title, explanation, countdown and two pill buttons.</li>
+    <li>Mouse/keyboard events only mutate state; the next timer tick repaints. There is no immediate <code>Invalidate</code>/paint on input.</li>
+  </ol>
+</section>
+
+<section id="icons">
+  <h2>2. Icon system investigation</h2>
+  <table>
+    <thead><tr><th style="width:24%">Attribute</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Source file</td><td><code>tools\ghost-activity\Program.cs</code> → <code>internal static class ActivityIcons</code> (starts line ~279). No other icon source is used for the dialog.</td></tr>
+      <tr><td>Format</td><td>Programmatically drawn GDI+ vector paths and brushes, rasterized at runtime into a 176×176 32bpp ARGB <code>Bitmap</code> per icon instance. <strong>No PNG, SVG, ICO, font glyph or external artwork is loaded for these icons.</strong></td></tr>
+      <tr><td>Third-party library</td><td><strong>None.</strong> No icon library, no package, no version. Shapes are hand-coded <code>GraphicsPath</code>/<code>PointF[]</code> primitives inside <code>DrawGlyphPass</code>.</td></tr>
+      <tr><td>Rendering method</td><td><code>ActivityIcons.Render(kind, dpi)</code> draws at a 4× logical scale (44 logical units → 176 px canvas) with anti-aliasing into a 176×176 bitmap. <code>OverlayForm</code> caches it in <code>_iconBitmap</code> and calls <code>g.DrawImage(_iconBitmap, _iconL)</code> inside the DPI-scaled <code>Render</code> transform. The <code>dpi</code> parameter is accepted but not used inside <code>Render</code>.</td></tr>
+      <tr><td>Colored background container</td><td>Added by the UI renderer itself: every icon is drawn inside a round-rect tile at <code>(1.15, 1.15, 41.7, 41.7)</code> with radius 11.2, filled with a per-kind vertical gradient, top gloss, bottom vignette, outer dark rim and gradient border. This tile is <strong>not</strong> separate artwork; it is hard-coded in <code>ActivityIcons.Render</code>.</td></tr>
+      <tr><td>Glyph treatment</td><td>White (<code>250,251,253</code>) strokes with round caps/joins, shadow pass offset <code>(0, 1.15)</code> with black alpha 58 and width +0.55 px; mostly 1.45–2.15 logical px stroke. Some elements are filled (gamepad button dots, check badge, pencil polygon, sparkles).</td></tr>
+      <tr><td>Actual rendered dimensions</td><td><strong>44×44 logical px = 44×44 screen px at 96 DPI.</strong> Window-relative rect: x=208, y=58 (card-relative x=168, y=18). At 1366×768 with window at (453,226), screen rect = (661,284)–(705,328). At 200% DPI the same logical rect scales to 88×88 physical px, still sourced from the fixed 176 px bitmap.</td></tr>
+      <tr><td>Vector scaling</td><td>Only <em>logical</em> vector scaling at creation time: the 4× supersample is rendered once per window at 176 px, then down/up-scaled with GDI+ HighQualityBicubic. Not an SVG or resolution-independent asset; at 300% DPI a 132 px destination is drawn from a 176 px bitmap (≈1.33× source density).</td></tr>
+      <tr><td>Auto-selection</td><td><code>ActivityIcons.Resolve(task, requested)</code> (line ~316): explicit <code>--kind</code> alias wins; otherwise <code>Classify(task)</code> (line ~327) applies ordered English regex heuristics. The resolved kind is passed to <code>OverlayForm</code> and written to outcome/log as <code>icon_kind</code>. Badge/display/labels are not drawn in the dialog; the icon alone conveys context.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Why the current icons read as generic rather than a cohesive OS icon family</h3>
+  <ul>
+    <li><strong>One reusable template, nine stroke drawings.</strong> All icons share the same rounded gradient tile, gloss, rim, drop shadow and ~2 px white monoline glyph. This is the visual grammar of a generic line-icon set, not individually sculpted macOS-style icons with bespoke silhouettes, material thickness, highlights and optical balance.</li>
+    <li><strong>Limited rendering fidelity from GDI+ primitives.</strong> Flat fills plus one gloss/vignette and single offset shadow cannot produce refined layered material; curved shapes are built from small fixed coordinate sets (e.g., gamepad via 22-point <code>AddClosedCurve</code>) and thin strokes that soften at 44 px under GDI+ anti-aliasing.</li>
+    <li><strong>Arbitrary per-kind palette.</strong> Tile colors are nine hard-coded pairs in <code>GetSpec</code>, not derived from a documented color system; bright saturated gradient tiles compete with the restrained neutral dialog.</li>
+    <li><strong>Several glyphs are semantically weak or ambiguous at 44 px:</strong> install is a download tray/arrow; installer is a plain cube; cleanup is a chip with a sparkle; edit is a document with a diagonal white polygon pencil; test is a miniature gamepad plus a white circle badge (busy at 44 px); generic is a sparkle/star cluster, which is also a common stock “AI” motif.</li>
+    <li><strong>Minor implementation asymmetries:</strong> in <code>cleanup</code>, right-side chip pins are only drawn when <code>y &lt; 24f</code>, yielding two right pins vs three left pins; <code>Render</code>'s <code>dpi</code> argument is unused; the legacy <code>ghost-spider.ico</code> remains the executable icon and an embedded dead resource (<code>GhostActivity.Icon.png</code>), even though the dialog no longer displays it.</li>
+    <li><strong>Incomplete contextual coverage:</strong> only 9 kinds exist; important interactive operations listed in the policy clarification (foreground takeover, display configuration change, closing a user-owned application, interactive-session control) have no dedicated icon and fall through to the generic sparkle unless explicit unsupported aliases are used.</li>
+    <li><strong>No external/stock assets were found,</strong> so the generic look comes from the visual language and code-drawn shapes, not from importing a stock icon pack.</li>
+  </ul>
+</section>
+
+<section id="inventory">
+  <h2>3. Complete icon inventory</h2>
+  <p>The table below covers every icon kind in the executable, its aliases, selection trigger, rendered artwork, and whether it is allowed to appear in the availability popup under the current operating directive.</p>
+  <table>
+    <thead>
+      <tr><th>Action identifier (aliases)</th><th>Auto trigger / meaning</th><th>Current icon &amp; source</th><th>Rendering &amp; background</th><th>Popup allowed?</th><th>Implementation problems</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>launch</code><br><span class="dim">game, launch_game, start_game, play</span></td>
+        <td>Regex <code>\blaunch\b</code> or start/open/run/load within 22 chars of gta/gta_sa/san andreas, or “the game” within 12 chars.</td>
+        <td>Blue (#4E7ACA→#274889) tile; white closed-curve gamepad outline, D-pad, two dot buttons. <code>ActivityIcons.DrawGlyphPass</code> case <code>launch</code>.</td>
+        <td>GDI+ paths → 176 px master → 44 px in UI; gradient rounded tile (r=11.2), gloss, vignette, rim, shadow drawn in code.</td>
+        <td><span class="tag ok">Yes</span> — launching GTA SA interactive window is the canonical disruptive operation.</td>
+        <td>Generic monoline gamepad; no visual tie to GTA SA/“launch window”; small flat strokes; no optical scaling variants.</td>
+      </tr>
+      <tr>
+        <td><code>restart</code><br><span class="dim">relaunch, restart_game</span></td>
+        <td>Regex <code>\b(restart|relaunch|re-open|reopen|reboot)\b</code>.</td>
+        <td>Indigo (#6960C3→#38307E) tile; 300° arc (17.6×17.6 rect, start 330°) + chevron arrowhead at top. Hand-coded arc/line paths.</td>
+        <td>Same programmatic GDI+ tile/glyph pipeline; 2.05 logical px stroke + shadow.</td>
+        <td><span class="tag ok">Yes</span> — restarting a game that might be active; an already-running owned test session may be restarted without repeated asking per directive.</td>
+        <td>Generic refresh symbol, no distinction between game restart and process/service restart; reads as a stock refresh glyph.</td>
+      </tr>
+      <tr>
+        <td><code>test</code><br><span class="dim">game_test, in_game_test, run_test, playtest</span></td>
+        <td>Explicit runtime/in-game test patterns: <code>in-game test</code>, <code>playtest</code>, <code>runtime test</code>, <code>run…test</code>, <code>test…(game|gta|mod|plugin|in-game|build|fix|session)</code>; also generic fallback for any <code>test(s|ing)</code>/<code>verify</code>.</td>
+        <td>Cyan (#2A85A6→#144B64) tile; scaled gamepad (0.78× at 19,18.7) + D-pad/dots + white circular check badge with dark check. <code>case "test"</code>.</td>
+        <td>GDI+ paths; filled white badge ellipse with tile-bottom-colored check stroke and shadow.</td>
+        <td><span class="tag no">No</span> — automated/headless/integration tests are explicitly autonomous; must never trigger the popup.</td>
+        <td>Miniature gamepad outline at ~22 px is busy; white badge dominates; generic “controller + check” concept; classifier could match non-game tests; kind exists although popup forbidden.</td>
+      </tr>
+      <tr>
+        <td><code>cleanup</code><br><span class="dim">resource_cleanup, resource, memory, performance, perf</span></td>
+        <td>Regex for clean up/cleanup, free memory/RAM/disk/resources, resource/memory management/optimization, cache clean/purge, temp files, disk space/cleanup, reclaim.</td>
+        <td>Slate (#667181→#323C4B) tile; rounded chip with 3 top/bottom pins, 3 left pins, only 2 right pins + inner square + white 4-point sparkle at top-right. <code>case "cleanup"</code>.</td>
+        <td>GDI+ rounded rects/lines; sparkle from <code>SparklePath(32.1, 11.6, 4.36, 1.32)</code>; shadow pass.</td>
+        <td><span class="tag no">No</span> — owned-process/temp cleanup and resource inspection are autonomous; must never trigger the popup.</td>
+        <td>Asymmetric pin bug (right-side pins gated by <code>if (y &lt; 24f)</code>); chip+sparkle blend is ambiguous (AI/chip/cleanup); private/owned cleanup policy should not use overlay at all.</td>
+      </tr>
+      <tr>
+        <td><code>compile</code><br><span class="dim">build, code, development, dev</span></td>
+        <td>Regex for compile/compiling/build/building/rebuild/rebuilding/msbuild/cmake/premake/make/link/linking/syntax-check; checked after restart/installer/install/launch/test/cleanup/edit.</td>
+        <td>Amber (#B27C3A→#6E441A) tile; white <code>&lt; &gt;</code> chevrons plus centered slash. <code>case "compile"</code>.</td>
+        <td>GDI+ stroke paths, 2.15 logical px round caps, shadow pass.</td>
+        <td><span class="tag no">No</span> — compiling, linking, building ASI/apps/installers and packaging are authorized autonomous work; must never trigger popup.</td>
+        <td>Standard <code>&lt;/&gt;</code> code glyph, not a build/tool symbol; generic; arbitrary amber tile; classifier can match “build” in task descriptions that are not interactive.</td>
+      </tr>
+      <tr>
+        <td><code>edit</code><br><span class="dim">modify, files, modify_files, patch</span></td>
+        <td>Regex for modify/edit/change/update/patch/refactor/rewrite/write/create/delete/move/rename/implement/fix within 28 chars of files/source/code/config/document/docs/project/script/plugin, or “modify project files”.</td>
+        <td>Sage green (#4C8E6A→#24533C) tile; white outlined document with folded corner + 3 text lines + filled diagonal pencil polygon. <code>case "edit"</code>.</td>
+        <td>GDI+ polygon/line paths; pencil is filled white; shadow pass.</td>
+        <td><span class="tag no">No</span> — creating/editing/moving/organizing project files and source are autonomous; must never trigger popup.</td>
+        <td>Pencil is a thick white wedge without eraser/tip detail; doc lines shorten under it; reads generic; mostly incompatible with popup policy.</td>
+      </tr>
+      <tr>
+        <td><code>install</code><br><span class="dim">mod_install, install_mod, add_mod</span></td>
+        <td>Regex for install* within 32 chars of mod/plugin/asi/script/addon/add-on/package/hook/loader (either order), or “install a mod”.</td>
+        <td>Teal (#358B82→#19504B) tile; rounded tray (lines + 2 arcs) + downward arrow chevron. <code>case "install"</code>.</td>
+        <td>GDI+ paths, 2.0 px strokes, shadow pass.</td>
+        <td><span class="tag no">No</span> — installing GHOST//SPIDER into the isolated development clone and supporting files is authorized; must never trigger popup.</td>
+        <td>Reads as a generic download/import icon; no package/mod distinction; no relation to GTA SA mod layout; tile teal is arbitrary.</td>
+      </tr>
+      <tr>
+        <td><code>installer</code><br><span class="dim">build_installer, package, release</span></td>
+        <td>Regex for build/make/create/generate/package/produce/compile within 38 chars of installer, or installer within 28 chars of build/package/release/setup/create/generate.</td>
+        <td>Purple (#89579B→#4A2A59) tile; isometric cube/box outline (top diamond, vertical edges) + tape/belt lines. <code>case "installer"</code>.</td>
+        <td>GDI+ stroke paths, 1.9 px + 1.75 px, shadow pass.</td>
+        <td><span class="tag no">No</span> — building Windows apps/installers and packaging releases are autonomous; must never trigger popup.</td>
+        <td>Plain box glyph; tape lines may be read as extra roof; purple tile unrelated to installer semantics; generic cube icon.</td>
+      </tr>
+      <tr>
+        <td><code>generic</code><br><span class="dim">spark, unknown, auto/empty fallback</span></td>
+        <td>Fallback when no rule matches, including empty task; legacy aliases for unknown/spark. Unknown explicit <code>--kind</code> silently falls through to task classification.</td>
+        <td>Graphite (#666C7B→#343844) tile; two filled 4-point sparkles (large at 21,21.3 outer 11.0; small at 31.4,31.6 outer 4.3). <code>default</code> case.</td>
+        <td>GDI+ filled 8-point star polygons, shadow pass.</td>
+        <td><span class="tag info">Policy gap</span> — used for uncovered interactive operations (foreground takeover, display config change, closing user app, interactive session control). Such operations may prompt, but get the wrong/non-specific icon.</td>
+        <td>Generic “AI sparkle” is exactly the stock motif the brief rejects; lacks semantics; masks classifier gaps; no dedicated icon for many interactive operations.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Alias resolution and classifier order</h3>
+  <p><code>Resolve(task, requested)</code> first normalizes <code>--kind</code> (lowercase, spaces/hyphens → underscores) and looks it up in a dictionary: <code>launch/game/launch_game/start_game/play</code> → launch; <code>install/mod_install/install_mod/add_mod</code> → install; <code>compile/build/code/development/dev</code> → compile; <code>restart/relaunch/restart_game</code> → restart; <code>test/game_test/in_game_test/run_test/playtest</code> → test; <code>cleanup/resource_cleanup/resource/memory/performance/perf</code> → cleanup; <code>edit/modify/files/modify_files/patch</code> → edit; <code>installer/build_installer/package/release</code> → installer; <code>generic/spark/unknown</code> → generic; <code>auto</code>/empty → run classifier. Unknown values silently classify from task text. Auto order: restart → installer → install → launch → explicit test → cleanup → edit → compile → generic test → generic.</p>
+
+  <h3>Actions that must never trigger the availability popup</h3>
+  <p>Per the 2026-12-18 clarification, the popup exists only to prevent interrupting the user's active desktop experience. These operations are authorized autonomously and should not generate an availability prompt; several currently have icon kinds above only because they were part of the earlier icon-family work or for visual tests:</p>
+  <table>
+    <thead><tr><th style="width:22%">Category</th><th>Authorized operations — no popup</th><th>Classifier result if mistakenly invoked</th></tr></thead>
+    <tbody>
+      <tr><td>Development</td><td>Research and documentation lookup; reading/analyzing files; creating, editing, moving, organizing project files; writing/refactoring source; implementing features; compiling C++, Rust and other components; linking executables/libraries; building ASI plugins; building Windows apps; building installers; packaging releases.</td><td>launch is matched first if the word “launch” appears anywhere (e.g. “launch GTA”); otherwise edit for file/code wording; compile for compile/build; installer for “build installer”; generic otherwise.</td></tr>
+      <tr><td>Testing</td><td>Unit tests; integration tests; automated test suites; headless tests; static analysis; code inspection; executable analysis; debugging; rebuilding after failures; background test processes.</td><td>test (explicit runtime/test regex or generic test fallback); compile for rebuild/build wording.</td></tr>
+      <tr><td>Project management</td><td>Updating GHOST//SPIDER STUDIO; updating project databases; updating the Obsidian vault; writing documentation; recording test results; creating reports; managing project assets; maintaining checkpoints; updating the roadmap.</td><td>edit if file/document/project wording matches; otherwise generic. None requires popup.</td></tr>
+      <tr><td>Resource management</td><td>Inspecting CPU, RAM, GPU, disk usage; optimizing process concurrency; terminating completed processes OpenCode owns; cleaning own temporary processes; removing obsolete build artifacts when safe; managing own background jobs; adjusting build parallelism; routine resource optimization.</td><td>cleanup for cleanup/memory/performance wording; otherwise generic. No popup.</td></tr>
+      <tr><td>Installation &amp; packaging</td><td>Installing GHOST//SPIDER into the isolated GTA SA development clone; installing supporting files into the development environment; creating backups; validating development installations; creating distributable packages; testing installer logic without taking over the active desktop.</td><td>install for mod-install wording; installer for installer/package wording; generic otherwise. No popup.</td></tr>
+      <tr><td>Owned sessions</td><td>If GTA SA is already running as an OpenCode-controlled test session: manage, restart, stop, rebuild/reinstall, capture gameplay evidence, reproduce/fix bugs and repeat testing autonomously. Never disrupt a user-owned game session.</td><td>restart / test / launch depending on wording. No repeated prompt for owned running session per directive; current wrapper/docs do not encode this exemption automatically.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Interactive operations — popup allowed and icon coverage</h3>
+  <table>
+    <thead><tr><th>Interactive operation</th><th>Current auto classification</th><th>Icon coverage</th></tr></thead>
+    <tbody>
+      <tr><td>Launch GTA San Andreas in an interactive window</td><td><code>launch</code></td><td><span class="tag ok">Dedicated</span> gamepad icon; matches requirement.</td></tr>
+      <tr><td>Restart a GTA SA session that might be actively used</td><td><code>restart</code></td><td><span class="tag ok">Dedicated</span> circular-arrow icon; acceptable but generic.</td></tr>
+      <tr><td>Take over the foreground display</td><td><code>generic</code> (no matching rule)</td><td><span class="tag no">Missing</span> — falls back to sparkle.</td></tr>
+      <tr><td>Change display resolution or display configuration</td><td><code>generic</code> (edit rule targets files/source/config/document/project/script/plugin; “configuration” does not match <code>\bconfig\b</code>)</td><td><span class="tag no">Missing</span> — falls back to sparkle.</td></tr>
+      <tr><td>Close a user-owned application that may contain active work</td><td><code>generic</code></td><td><span class="tag no">Missing</span> — no close/quit-window icon or rule.</td></tr>
+      <tr><td>Operation requiring interactive-session control (generic)</td><td><code>generic</code></td><td><span class="tag no">Missing</span> — generic fallback only.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="buttons">
+  <h2>4. Button implementation &amp; semantics</h2>
+
+  <h3>Intended vs actual mapping</h3>
+  <table>
+    <thead><tr><th>Button</th><th>Intended semantics</th><th>Current code mapping</th><th>Current visual treatment</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Left: “YES — I'm here”</strong><br><span class="dim">code index 0, <code>_btnYesL</code></span></td>
+        <td>User is awake/present. Affirmative response. Cancel pending action, defer it. <strong>Must NOT be red.</strong></td>
+        <td><code>DrawPillButton(..., crimson: true, …)</code> (line 1299); click → <code>TriggerChoice("defer", "yes_clicked")</code>; exit 2; counter reset to 0; 10-minute present cooldown; clears 3-hour unanswered cooldown.</td>
+        <td><span class="swatch" style="background:#be3143"></span>Crimson gradient <code>#BE3143→#982031</code>; hover <code>#D23F51→#AA2B3C</code>; pressed <code>#932332→#781826</code>; pinkish rim; white text.</td>
+        <td><span class="tag no">Defect</span> Affirmative “I'm here” is rendered in red/crimson. Semantics of click handler are correct; color treatment violates requirement.</td>
+      </tr>
+      <tr>
+        <td><strong>Right: “NO — Proceed”</strong><br><span class="dim">code index 1, <code>_btnNoL</code></span></td>
+        <td>User unavailable. Continue with pending action. Neutral appearance preferred.</td>
+        <td><code>DrawPillButton(..., crimson: false, …)</code>; click → <code>TriggerChoice("proceed", "no_clicked")</code>; exit 0; counter reset; clears unanswered and present cooldowns.</td>
+        <td><span class="swatch" style="background:#50545d"></span>Neutral gray gradient <code>#50545D→#3B3E46</code>; hover <code>#646873→#4C4F59</code>; pressed <code>#303239→#27292F</code>; white rim; white text.</td>
+        <td><span class="tag warn">Mostly correct</span> Neutral material matches “neutral preferred”.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Why the current implementation produces YES-red / NO-gray</h3>
+  <p><code>Render</code> hard-codes button styling by position/label rather than by semantic role:</p>
+  <pre>// Program.cs lines 1298–1300
+bool enabled = ActionsEnabled;
+DrawPillButton(g, _btnYesL, "YES — I'm here", true,  enabled, _hoverAnim0, _pressed == 0, _keyboardActive &amp;&amp; _focus == 0);
+DrawPillButton(g, _btnNoL,  "NO — Proceed",   false, enabled, _hoverAnim1, _pressed == 1, _keyboardActive &amp;&amp; _focus == 1);</pre>
+  <p><code>DrawPillButton</code> takes a <code>bool crimson</code> and selects a full red palette whenever it is <code>true</code> (lines 1319–1327), independent of the action meaning. The left button is affirmative (“I'm here”) but receives <code>crimson=true</code>; the right button (“Proceed”) receives the neutral palette. The click handlers do map actions correctly (<code>p==0 → defer/yes_clicked</code>, <code>p==1 → proceed/no_clicked</code>), so the defect is in styling/semantic naming, not in the state-machine result.</p>
+
+  <h3>State-by-state audit</h3>
+  <table>
+    <thead><tr><th style="width:14%">State</th><th style="width:31%">How implemented</th><th style="width:13%">Genuine?</th><th>Live evidence &amp; findings</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Normal</strong></td>
+        <td>Gradient fill from <code>top</code> to <code>bot</code> at 90°, top gloss (alpha ~38 crimson / 30 neutral, 0 over 56% height), 1.05 px border, seated shadow (0.2 alpha 44 black, x+1.2/y+2.6). Text centered, white.</td>
+        <td><span class="tag ok">Yes</span></td>
+        <td>Captured in <code>popup-normal.png</code> and button strip. Measured button-region mean luma: YES 96.29, NO 93.90 (bounding box +10 px: YES 66.57, NO 66.22).</td>
+      </tr>
+      <tr>
+        <td><strong>Hover</strong></td>
+        <td><code>OnMouseMove</code> computes hovered button; <code>_hoverAnim0/1</code> move toward target with <code>step = dtMs / 95</code>. Colors/border alpha/gloss interpolate via <code>Mix</code>; cursor becomes <code>Cursors.Hand</code>. Cleared on <code>OnMouseLeave</code>.</td>
+        <td><span class="tag ok">Yes</span></td>
+        <td>Measured settled luma: YES 96.29→110.42 (+14.13), NO 93.90→112.45 (+18.55); the non-hovered button returns to/holds its normal value (YES normal 96.29 while NO hovers). <strong>Timing issue:</strong> nominal duration is 95 ms linear, but real audit captures needed ~1.4 s to fully settle; a focused timeline showed YES hover peaking around ~0.7–0.8 s and decaying by ~0.9 s after cursor-out. Cause is frame-based <code>dtMs</code> clamped to 16 ms whenever a tick gap exceeds 70 ms, combined with per-frame GDI+ render + <code>UpdateLayeredWindow</code> cost on this machine (<em>inferred</em>; nominal math is 95 ms).</td>
+      </tr>
+      <tr>
+        <td><strong>Pressed</strong></td>
+        <td><code>OnMouseDown</code> sets <code>_pressed</code> if left button on a hit rectangle (ignores outside, returns before base call). Drawing: rect inflated by (−1.2, −0.8), shifted Y +1.0; gradient darkened; border alpha lowered to 64 (crimson) / 42 (neutral); gloss removed; 13 px top inset shadow alpha 64→0; seated shadow omitted. <code>OnMouseUp</code> triggers only if cursor is still over the same button; otherwise pressed clears.</td>
+        <td><span class="tag ok">Yes</span></td>
+        <td>Measured settled luma drop: YES 110.42→60.48 (−49.94); NO 112.45→56.75 (−55.70). Pressed geometry/rim visibly inset in <code>popup-pressed-yes.png</code> / <code>popup-pressed-no.png</code>. First audit attempt with only 110 ms settle captured a stale hover frame because repaint waits for the next timer tick; 500 ms settle captured genuine pressed state reliably. Tactile feedback is immediate in code but visually quantized by ~16 ms timer / actual frame cost.</td>
+      </tr>
+      <tr>
+        <td><strong>Keyboard focus</strong></td>
+        <td>Low-level hook drives <code>_keyboardActive</code>/<code>_focus</code>. Focus ring drawn outside button: outer glow alpha 42 blue (118,176,255) 4.6 px, inner ring alpha 240 (190,217,255) 1.9 px, at +3.2 px inflated rect. Cursor switched to default; hover cleared; mouse movement away clears keyboard mode.</td>
+        <td><span class="tag ok">Yes (software pseudo-focus)</span></td>
+        <td>Tab 1 → YES focus ring; Tab 2 → NO focus ring (captured). Box luma +10 px: YES normal box 66.57→84.91; NO 66.22→84.53. Live key cases 6/6 PASS: Tab+Enter→defer/yes_clicked exit 2; Tab+Tab+Enter→proceed/no_clicked exit 0; Right+Enter→proceed; Tab+Space→defer; Escape→defer; Left+Enter→defer. Foreground window unchanged in every case. <strong>Caveats:</strong> global hook captures navigation keys in every app while visible; focus is not Windows accessibility focus (no UIA, no screen-reader exposure); first Tab focuses YES, Shift+Tab first focuses NO; Enter/Space with no button focused default to NO/Proceed immediately; <code>OnKeyDown</code> local handler is effectively unreachable because window is <code>NOACTIVATE</code>.</td>
+      </tr>
+      <tr>
+        <td><strong>Disabled</strong></td>
+        <td><code>ActionsEnabled = phase != FadingOut &amp;&amp; phase != Done</code>. Disabled palette: muted fills, border alpha 20, reduced text, gloss alpha 10. <code>ButtonAt</code> returns −1, mouse handlers/hook ignore input, focus ring suppressed. Only active during the 140 ms fade-out after choice/timeout.</td>
+        <td><span class="tag warn">Code only / transient</span></td>
+        <td>No persistent or independently triggerable “operation no longer available” state exists; it cannot be inspected as a stable UI state without code instrumentation. Disabled palette bug at line 1317: <code>text = crimson ? Color.FromArgb(214, 190, 194, 231) : Color.FromArgb(120, 188, 192, 200);</code> — for crimson, alpha is 214 with an unintended periwinkle RGB (190,194,231); for neutral, alpha 120 with RGB (188,192,200). Inconsistent alpha/format.</td>
+      </tr>
+      <tr>
+        <td><strong>Mouse interaction</strong></td>
+        <td>Manual hit testing: <code>ButtonAt</code> converts <code>e.Location / _dpi</code> and tests <code>_btnYesL</code>/<code>_btnNoL</code>. <code>Cursor.Hand</code> over buttons. Click triggers on mouse-up inside same button. <code>WM_MOUSEACTIVATE → MA_NOACTIVATE</code> prevents focus theft.</td>
+        <td><span class="tag ok">Yes</span></td>
+        <td>Audit run: real NO click exit 0 / <code>no_clicked</code>, elapsed 5,479 ms (deliberately held during state capture), foreground stayed “Ghost Assistant UI Audit Backdrop”; real YES click exit 2 / <code>yes_clicked</code>, counter 0, present cooldown 600 s, foreground unchanged.</td>
+      </tr>
+      <tr>
+        <td><strong>Keyboard interaction</strong></td>
+        <td>Global hook <code>KeyboardHookProc</code> handles WM_KEYDOWN/WM_SYSKEYDOWN. Tab/arrows cycle focus; Enter/Space call <code>ActivateFocus()</code>; Escape calls <code>TriggerChoice("defer","yes_clicked")</code>. Installed in <code>OnShown</code> with <code>GetModuleHandle(null)</code>/kernel32, fallback hMod=0; removed in <code>OnFormClosed</code>. Env var <code>GHOST_ACTIVITY_HOOK_DEBUG</code> can log keys/hook status to a file (test instrumentation left in binary).</td>
+        <td><span class="tag ok">Yes</span></td>
+        <td>8/8 audit checks PASS including all five keyboard cases; foreground never changed. Hook is independent of foreground app by design. No Y/N shortcuts are handled by the hook; only navigation/confirm keys.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <strong>Escape behavior</strong> correctly defers via YES (<code>yes_clicked</code>, exit 2, counter reset, 10-minute present cooldown). <strong>Enter/Space with no focused button</strong> immediately activate NO/Proceed. This is intentional in code (<code>_focus = 1</code> default) but should be an explicit product decision during redesign.
+  </div>
+</section>
+
+<section id="construction">
+  <h2>5. Visual construction — exact values</h2>
+  <table>
+    <thead><tr><th style="width:24%">Property</th><th>Exact current value(s) (logical units at 100% DPI unless noted)</th></tr></thead>
+    <tbody>
+      <tr><td>Window size</td><td><code>L_W=460</code>, <code>L_H=316</code>; physical <code>round(460×_dpi) × round(316×_dpi)</code>; observed 460×316 at window rect (453,226)–(913,542) on 1366×768.</td></tr>
+      <tr><td>Card rectangle / radius</td><td><code>CARD_X=40, CARD_Y=40, CARD_W=380, CARD_H=236</code>; corner radius <strong>24</strong>; centered card contains 40 px transparent shadow/glass margin around window.</td></tr>
+      <tr><td>Card shadow</td><td>Loop <code>i=22..2 step 2</code>: rect inflated by <code>i</code>, offset Y <code>8 + i/3.2</code>, radius <code>24+i</code>, black alpha <code>2</code> for i&gt;16, <code>3</code> for i&gt;8, else <code>4</code>.</td></tr>
+      <tr><td>Glass opacity / tint</td><td>Fallback solid alpha 226 (226,27,28,32) under everything; backdrop alpha 0.38; vertical tint gradient alpha 206 (38,40,45) → alpha 220 (21,22,26) at 90°; top sheen white alpha 18→0 over card W×86 px.</td></tr>
+      <tr><td>Blur method / strength</td><td>None live. Static screen capture of 460×316 region at show; downsample to <code>pw/26 × ph/26</code> = 17×12 px at 96 DPI (HighQualityBilinear); upsample to 460×316 (HighQualityBicubic). Effective blur ≈ 26 px physical kernel scale (not a true Gaussian). At non-100% DPI, physical divisor stays 26 → logical blur strength changes with DPI.</td></tr>
+      <tr><td>Borders</td><td>Outer card rim: linear gradient white alpha 68→18, pen width 1.0. Inner hairline: white alpha 18, width 0.6, inset 1.2, radius 22.9. Icon tile outer dark rim alpha 78 width 0.9; gradient rim alpha 100→28 width 0.85; inner highlight white alpha 24 width 0.55.</td></tr>
+      <tr><td>Icon geometry</td><td><code>ICON_SIZE=44</code>; rect <code>_iconL = (208, 58, 44, 44)</code> window-relative (card-relative 168,18). Tile rect (1.15,1.15,41.7,41.7), radius 11.2. Source bitmap 176×176, drawn via <code>DrawImage</code>; two subtle icon shadow rings (alpha 26/50 black, offset +2 px-ish).</td></tr>
+      <tr><td>Title typography</td><td><code>Segoe UI Semibold</code>, 15.5 pt, Regular style, centered; color (247,248,250); rect <code>(CARD_X+8, CARD_Y+68, CARD_W−16, 28)</code> with center/center alignment, no wrap. Fixed string: “Are you using your computer?”.</td></tr>
+      <tr><td>Explanation typography</td><td><code>Segoe UI</code> 10.4 pt Regular, centered, color (209,212,220); rect <code>(CARD_X+18, CARD_Y+95, CARD_W−36, 44)</code>, <code>LineLimit</code> + ellipsis character (max 2 lines). <code>CleanExplanation</code> strips any question-mark-terminated text with regex <code>[^.!?]*\?</code>, collapses whitespace, defaults to “GHOST//SPIDER is ready to proceed with the pending GTA San Andreas action.”</td></tr>
+      <tr><td>Countdown</td><td>Ring diameter <strong>14 px</strong>, stroke 1.8 px, round caps; center row y = <code>CARD_Y+155</code>; track white alpha 44 full arc; progress (238,232,235,242) arc from −90° sweep <code>360×remaining/15</code>; label <code>"Proceeds automatically in Ns"</code>, <code>Segoe UI</code> 9.0 pt, color (166,171,183), 7 px gap after ring; row horizontally centered. Seconds = <code>ceil(remaining)</code>. Ring and label shift with measured text width. No larger progress element.</td></tr>
+      <tr><td>Buttons — size &amp; layout</td><td>Each <strong>156×40 px</strong>; corner radius <strong>20</strong>. YES window-relative rect x=68..224, y=220..260; NO x=236..392, y=220..260 (gap <strong>12 px</strong>; side margins 28; bottom margin 16). Font <code>Segoe UI Semibold</code> 10.6 pt Regular, center/center. Button text lines are <code>YES — I'm here</code> / <code>NO — Proceed</code> (em dash).</td></tr>
+      <tr><td>Button normal colors</td><td><strong>YES (crimson):</strong> top (190,49,67) <code>#BE3143</code>, bottom (152,32,49) <code>#982031</code>; border (255,190,198) alpha 94; gloss alpha 38; text (255,247,248). <strong>NO (neutral):</strong> top (80,84,93) <code>#50545D</code>, bottom (59,62,70) <code>#3B3E46</code>; border white alpha 58; gloss alpha 30; text (242,244,248). Seated shadow x+1.2,y+2.6,w−2.4,h radius 20 black alpha 44.</td></tr>
+      <tr><td>Button hover colors</td><td><strong>YES:</strong> top (210,63,81), bottom (170,43,60); border alpha 94+46×hoverT; gloss 38+14×hoverT. <strong>NO:</strong> top (100,104,115), bottom (76,79,89); border alpha 58+40×hoverT; gloss 30+12×hoverT. Colors lerped with <code>Mix</code> per channel.</td></tr>
+      <tr><td>Button pressed colors/geometry</td><td>Rect inflate (−1.2,−0.8), Y+1.0. <strong>YES:</strong> top (147,35,50), bottom (120,24,38), border alpha 64, 13 px top inset shadow alpha 64→0, no gloss/shadow. <strong>NO:</strong> top (48,50,57), bottom (39,41,47), border alpha 42, same inset. Text stays centered in shifted/shrunk rect.</td></tr>
+      <tr><td>Hover/fade timing</td><td>Nominal hover <strong>95 ms linear</strong> via timer step <code>dtMs/95</code>; <code>dtMs</code> clamped to 16 ms when &lt;0 or &gt;70 ms. Entrance <strong>210 ms</strong>, alpha max(0.05, EaseOutCubic(t)), scale 0.97→1.0. Fade-out <strong>140 ms linear</strong>, scale 1.0→0.988. Timer interval 16 ms. True 15,000 ms timeout measured by <code>Stopwatch</code>. Topmost watchdog 350 ms. Keyboard focus ring instant. Observed hover settle in audit environment: ~0.7–1.4 s (see §4).</td></tr>
+      <tr><td>Unused / legacy styling</td><td><code>Fonts</code> class and bundled <code>Barlow/Rajdhani/ShareTechMono/BebasNeue</code> resources remain in build/exe but are not referenced by <code>OverlayForm</code> (all fonts are system Segoe UI). Legacy <code>ghost-spider.ico</code> is still <code>/win32icon</code> and embedded resource <code>GhostActivity.Icon.png</code> (unused by dialog).</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Hardcoded values responsible for inconsistencies</h3>
+  <ul>
+    <li>Button palette chosen by positional <code>bool crimson</code> instead of semantic role → inverted color semantics.</li>
+    <li>Disabled text color at line 1317 uses a 4-argument <code>Color.FromArgb(214,190,194,231)</code> (periwinkle alpha 214) vs <code>(120,188,192,200)</code> for neutral — unintended values.</li>
+    <li>Fixed 176 px icon render with <code>dpi</code> parameter ignored; fixed <code>_dpi</code> sampled once; DPI blur divisor 26 physical px; no per-monitor update.</li>
+    <li>Fixed per-kind tile colors and glyph coordinates in <code>GetSpec</code>/<code>DrawGlyphPass</code>; cleanup right pins conditional on <code>y &lt; 24f</code> (asymmetric pin layout).</li>
+    <li>Static frame-time clamping at 16 ms; slow frames stretch hover animation and delay pressed repaint until next tick.</li>
+    <li>Bundled font resources/build inputs unused; legacy executable icon retained.</li>
+    <li>Fixed 2-line explanation clip and question-stripping regex can alter task wording; task text is only visual label, not logged with icon choice reasoning.</li>
+    <li>No guard in <code>ask</code>/wrapper against non-interactive tasks triggering popup; classifier can match benign background task wording.</li>
+  </ul>
+</section>
+
+<section id="evidence">
+  <h2>6. Visual evidence</h2>
+  <p>All screenshots below are actual desktop captures of the live Windows overlay made by <code>tools\ghost-activity\audit_ui.ps1</code> using real mouse and keyboard input against the running <code>ghost-activity.exe</code> (SHA-256 <code>815C8A89FF13325437E8CBE3BBB1F8D58964E3F0850DAF93066072BF8702FE71</code>). The background is a neutral borderless full-screen audit fixture, so no unrelated desktop content or private information appears. The same 30 PNGs are preserved locally under <code>ghost-activity-ui-audit-evidence\</code>.</p>
+
+  <h3>Current popup and complete dialog</h3>
+  <figure>
+    <img src="ghost-activity-ui-audit-evidence/desktop-popup-normal-full.png" alt="GHOST//ASSISTANT availability popup centered over neutral full-screen backdrop at normal state">
+    <figcaption><strong>Current popup, full screen (1366×768).</strong> Normal state, centered at (453,226), 460×316 window / 380×236 card. Captured over the neutral full-screen audit backdrop; foreground title stayed “Ghost Assistant UI Audit Backdrop” (fullscreen=true) for the whole run.</figcaption>
+  </figure>
+
+  <div class="shot-grid">
+    <div class="shot"><a href="ghost-activity-ui-audit-evidence/popup-normal.png"><img src="ghost-activity-ui-audit-evidence/popup-normal.png" alt="Normal popup crop"></a><div class="cap">Normal state — crop 516×372 (window + 28 px margin)</div></div>
+    <div class="shot"><a href="ghost-activity-ui-audit-evidence/popup-hover-yes.png"><img src="ghost-activity-ui-audit-evidence/popup-hover-yes.png" alt="Hover YES popup crop"></a><div class="cap">Hover on YES — I'm here (crimson lightens)</div></div>
+    <div class="shot"><a href="ghost-activity-ui-audit-evidence/popup-hover-no.png"><img src="ghost-activity-ui-audit-evidence/popup-hover-no.png" alt="Hover NO popup crop"></a><div class="cap">Hover on NO — Proceed (neutral lightens)</div></div>
+    <div class="shot"><a href="ghost-activity-ui-audit-evidence/popup-pressed-yes.png"><img src="ghost-activity-ui-audit-evidence/popup-pressed-yes.png" alt="Pressed YES popup crop"></a><div class="cap">Pressed YES — inset, darkened, gloss removed</div></div>
+    <div class="shot"><a href="ghost-activity-ui-audit-evidence/popup-pressed-no.png"><img src="ghost-activity-ui-audit-evidence/popup-pressed-no.png" alt="Pressed NO popup crop"></a><div class="cap">Pressed NO — inset, darkened, gloss removed</div></div>
+    <div class="shot"><a href="ghost-activity-ui-audit-evidence/popup-focus-yes.png"><img src="ghost-activity-ui-audit-evidence/popup-focus-yes.png" alt="Keyboard focus YES popup crop"></a><div class="cap">Keyboard focus on YES (after first Tab)</div></div>
+    <div class="shot"><a href="ghost-activity-ui-audit-evidence/popup-focus-no.png"><img src="ghost-activity-ui-audit-evidence/popup-focus-no.png" alt="Keyboard focus NO popup crop"></a><div class="cap">Keyboard focus on NO (after second Tab)</div></div>
+  </div>
+
+  <figure>
+    <img src="ghost-activity-ui-audit-evidence/dialog-states-contact-sheet.png" alt="Contact sheet of seven actual popup states">
+    <figcaption><strong>Actual popup captures — all seven states on neutral background.</strong> Produced from the real screenshots above; no mocked UI.</figcaption>
+  </figure>
+
+  <h3>Button states and measured contrast</h3>
+  <figure>
+    <img src="ghost-activity-ui-audit-evidence/button-states-zoom.png" alt="Button state close-ups enlarged 2x: normal, hover YES, hover NO, pressed YES, pressed NO, keyboard focus YES, keyboard focus NO">
+    <figcaption><strong>Button state close-ups — actual pixels enlarged 2× nearest-neighbor.</strong> Source crops x=84..433, y=238..299 from the 516×372 captures. Keyboard focus is a software pseudo-focus ring (blue/white) because the overlay never takes Windows focus.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Measurement (mean luma of button interior, 156×40 region)</th><th>Normal</th><th>Hover</th><th>Pressed</th><th>Δ Hover vs Normal</th><th>Δ Pressed vs Hover</th></tr></thead>
+    <tbody>
+      <tr><td>YES — I'm here (crimson)</td><td>96.29</td><td>110.42</td><td>60.48</td><td>+14.13</td><td>−49.94</td></tr>
+      <tr><td>NO — Proceed (neutral)</td><td>93.90</td><td>112.45</td><td>56.75</td><td>+18.55</td><td>−55.70</td></tr>
+      <tr><td>Cross-check: other button while one hovers</td><td colspan="2">Hovering YES leaves NO at 93.90 (normal); hovering NO leaves YES at 96.29 (normal) once hover transition settles.</td><td colspan="3">Settled captures confirm states are independent per button; earlier 450 ms captures showed stale hover frames due slow frame cadence.</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">Keyboard focus ring increases box luma (+10 px inflated region): YES 66.57→84.91, NO 66.22→84.53. Raw values are in <code>audit-measurements.json</code> in the local evidence folder.</p>
+
+  <h3>Complete contextual icon family — actual artwork on neutral background</h3>
+  <figure>
+    <img src="ghost-activity-ui-audit-evidence/icon-family-contact-sheet.png" alt="Neutral contact sheet of all nine contextual icons with master 176 px and actual 44 px renderings">
+    <figcaption><strong>Icon family contact sheet.</strong> Master 176×176 px artwork rendered from <code>ActivityIcons.Render(kind, 1.0)</code> via reflection against the actual executable, plus the actual 44×44 px size used at 96 DPI. No YouTube or desktop background; no stock library or external artwork.</figcaption>
+  </figure>
+  <figure>
+    <img src="ghost-activity-ui-audit-evidence/icon-family-actual-size-strip.png" alt="Actual 44 px size strip of all nine icons">
+    <figcaption><strong>Actual rendered size strip (100% DPI = 96 DPI):</strong> each icon is 44×44 screen pixels inside its rounded tile.</figcaption>
+  </figure>
+
+  <h3>Individual icon artwork (master 176×176 and actual 44×44)</h3>
+  <div class="icon-grid">
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-launch-actual-44.png" alt="launch actual size"><div><div class="name">Launch game</div><div class="id">launch</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-launch-master-176.png" alt="Launch game icon master 176px"><p>Programmatic GDI+ gamepad; blue tile #4E7ACA→#274889. <a href="ghost-activity-ui-audit-evidence/icon-launch-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-launch-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-install-actual-44.png" alt="install actual size"><div><div class="name">Install mod</div><div class="id">install</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-install-master-176.png" alt="Install mod icon master 176px"><p>Tray + down arrow; teal tile #358B82→#19504B. <a href="ghost-activity-ui-audit-evidence/icon-install-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-install-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-compile-actual-44.png" alt="compile actual size"><div><div class="name">Compile project</div><div class="id">compile</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-compile-master-176.png" alt="Compile project icon master 176px"><p>Angle brackets + slash; amber tile #B27C3A→#6E441A. <a href="ghost-activity-ui-audit-evidence/icon-compile-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-compile-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-restart-actual-44.png" alt="restart actual size"><div><div class="name">Restart game</div><div class="id">restart</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-restart-master-176.png" alt="Restart game icon master 176px"><p>Circular arc + arrowhead; indigo tile #6960C3→#38307E. <a href="ghost-activity-ui-audit-evidence/icon-restart-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-restart-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-test-actual-44.png" alt="test actual size"><div><div class="name">Run in-game test</div><div class="id">test</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-test-master-176.png" alt="Run in-game test icon master 176px"><p>Small gamepad + check badge; cyan tile #2A85A6→#144B64. <a href="ghost-activity-ui-audit-evidence/icon-test-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-test-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-cleanup-actual-44.png" alt="cleanup actual size"><div><div class="name">Resource cleanup</div><div class="id">cleanup</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-cleanup-master-176.png" alt="Resource cleanup icon master 176px"><p>Chip + pins + sparkle; slate tile #667181→#323C4B. <a href="ghost-activity-ui-audit-evidence/icon-cleanup-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-cleanup-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-edit-actual-44.png" alt="edit actual size"><div><div class="name">Modify project files</div><div class="id">edit</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-edit-master-176.png" alt="Modify project files icon master 176px"><p>Document + filled pencil; green tile #4C8E6A→#24533C. <a href="ghost-activity-ui-audit-evidence/icon-edit-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-edit-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-installer-actual-44.png" alt="installer actual size"><div><div class="name">Build installer</div><div class="id">installer</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-installer-master-176.png" alt="Build installer icon master 176px"><p>Isometric box + tape lines; purple tile #89579B→#4A2A59. <a href="ghost-activity-ui-audit-evidence/icon-installer-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-installer-actual-44.png">actual</a></p></div>
+    <div class="icon-card"><div class="top"><img class="actual" src="ghost-activity-ui-audit-evidence/icon-generic-actual-44.png" alt="generic actual size"><div><div class="name">Confirmation (fallback)</div><div class="id">generic</div></div></div><img class="master" src="ghost-activity-ui-audit-evidence/icon-generic-master-176.png" alt="Generic confirmation icon master 176px"><p>Two sparkles; graphite tile #666C7B→#343844. <a href="ghost-activity-ui-audit-evidence/icon-generic-master-176.png">master</a> · <a href="ghost-activity-ui-audit-evidence/icon-generic-actual-44.png">actual</a></p></div>
+  </div>
+
+  <h3>Recorded live audit checks (8/8 PASS)</h3>
+  <table>
+    <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td>Visible state + real NO click proceeds</td><td><span class="tag ok">PASS</span></td><td>exit 0, <code>no_clicked</code>, icon_kind=launch, foreground unchanged (full-screen backdrop), click→exit wall 372 ms.</td></tr>
+      <tr><td>Real YES click defers &amp; resets</td><td><span class="tag ok">PASS</span></td><td>exit 2, <code>yes_clicked</code>, counter 0, foreground unchanged.</td></tr>
+      <tr><td>Tab focus cycles + Escape defers</td><td><span class="tag ok">PASS</span></td><td>exit 2, <code>yes_clicked</code>, foreground unchanged.</td></tr>
+      <tr><td>Tab, Enter</td><td><span class="tag ok">PASS</span></td><td>exit 2, <code>yes_clicked</code>, elapsed 681 ms, foreground unchanged.</td></tr>
+      <tr><td>Tab, Tab, Enter</td><td><span class="tag ok">PASS</span></td><td>exit 0, <code>no_clicked</code>, elapsed 1049 ms, foreground unchanged.</td></tr>
+      <tr><td>Right, Enter</td><td><span class="tag ok">PASS</span></td><td>exit 0, <code>no_clicked</code>, elapsed 748 ms, foreground unchanged.</td></tr>
+      <tr><td>Tab, Space</td><td><span class="tag ok">PASS</span></td><td>exit 2, <code>yes_clicked</code>, elapsed 646 ms, foreground unchanged.</td></tr>
+      <tr><td>Escape</td><td><span class="tag ok">PASS</span></td><td>exit 2, <code>yes_clicked</code>, elapsed 358 ms, foreground unchanged.</td></tr>
+    </tbody>
+  </table>
+  <p class="dim">Policy state machine re-verified separately after the UI changes: headless <code>test_policy_headless.ps1</code> = 10/10 PASS (first timeout counter 1; second timeout + 3-hour cooldown; suppression; restart persistence; expiry; sleep/forward jump; YES reset + 10-minute present cooldown; NO reset; clock rollback; invalid state repair). These headless tests substitute the outcome via <code>--internal-test-outcome</code> and show no popup.</p>
+</section>
+
+<section id="recommendations">
+  <h2>7. Recommendations (architecture pending; not implemented)</h2>
+
+  <h3>A. Original, cohesive vector icon family</h3>
+  <ul>
+    <li>Move icon masters to authored, versioned vector source (SVG or a small native vector command list) on a strict <strong>24×24 or 44×44 optical grid</strong> with documented 2 px keyline, 2 px stroke (or weighted fills), rounded joins, 1–2 px inner padding and explicit optical corrections per silhouette. Do not use a stock icon library.</li>
+    <li>Keep an original family system: consistent squircle container geometry, lighting model, material layers and a semantic palette derived from design tokens rather than per-icon ad-hoc colors. Separate the “action glyph” from the tile background in the asset model even if they are rendered together.</li>
+    <li>Render multi-resolution assets: rasterize from vectors for 1× (44 px), 2× (88 px), 3× (132 px) instead of a fixed 176 px bitmap; use Direct2D/WPF/WinUI or a proper SVG renderer if choosing native vector drawing. Validate silhouette readability at 44 px with a contact sheet and pixel peeping.</li>
+    <li>Define the full interactive taxonomy before drawing assets: at minimum <code>launch_game</code>, <code>restart_game</code>, <code>take_over_foreground</code>, <code>change_display</code>, <code>close_user_application</code>, <code>interactive_session_control</code>; remove non-interactive action kinds from the availability product path (compile, cleanup, install, installer, edit, test remain autonomous operations and must not invoke the popup). Use a deliberate fallback icon only for truly unknown interactive requests, not the generic AI sparkle by default.</li>
+    <li>Replace English regex classification with explicit <code>--kind</code>/operation enum supplied by the caller (the wrapper already has -Kind). Keep auto-classification only as a harmless fallback; do not let non-interactive wording accidentally produce availability UI.</li>
+  </ul>
+
+  <h3>B. Button semantics and materials</h3>
+  <ul>
+    <li>Model buttons by semantic role, not text position: <code>Defer</code> (“I'm here”, affirmative, awake/present, must NOT be red) and <code>Proceed</code> (user unavailable, neutral preferred). Refactor <code>DrawPillButton</code> to accept <code>ButtonRole</code> and design tokens instead of <code>bool crimson</code>.</li>
+    <li>Redesign the material system deliberately: the affirmative “I'm here” button should not be red; give Proceed a refined neutral appearance; keep both equal size. Use restrained tonal layering (base, top highlight, inner stroke, subtle shadow) rather than a bright gradient with an outer halo.</li>
+    <li>Fix state craftsmanship: consistent disabled palette (the line-1317 bug), real enabled/disabled conditions if operations can become unavailable, visible but non-excessive keyboard focus, distinct hover/pressed feedback with clear shape/position cues, and state-specific cursor behavior.</li>
+    <li>Make animation wall-clock based with smooth easing (e.g., cubic ease-out) and a decoupled paint loop; do not clamp long frame gaps to 16 ms. Cache static glass/button layers or render only changed regions so hover/press transitions reach nominal speed on low-end hardware.</li>
+    <li>Reconsider keyboard architecture: a global <code>WH_KEYBOARD_LL</code> hook that swallows Tab/Enter/Space/arrows system-wide is powerful but fragile and invisible to accessibility APIs. If retaining no-activate topmost behavior, scope and document key interception; otherwise consider a design that offers UIA/accessible buttons without stealing media focus. Explicitly decide what bare Enter/Space does before any button is focused; make `Esc = I'm here/defer` explicit.</li>
+  </ul>
+
+  <h3>C. Preserve the existing Liquid Glass dialog architecture</h3>
+  <ul>
+    <li>Keep the working single-window <code>UpdateLayeredWindow</code> layered card, no-activate topmost behavior, monitor centering, stopwatch-driven 15 s policy and 140 ms fade-out unless replacing the whole window composition stack.</li>
+    <li>Treat the current frosted snapshot blur as a deliberate technical constraint: true live blur is not provided by GDI+ or layering alone; DWM blur/acrylic/mica or DirectComposition would require a different window/composition approach and testing across Windows builds. If staying with the layered window, pre-render static glass + shadow layers and recapture/refresh the blurred backdrop only at show time; consider removing the unused legacy icon/font embedding and executable icon.</li>
+    <li>Consolidate magic numbers into named design tokens (window/card geometry, radii, borders, alphas, durations, palette pairs) and add automated UI snapshot/contact-sheet checks so future changes are intentional and measurable.</li>
+  </ul>
+</section>
+
+<section id="limitations">
+  <h2>8. Limitations / coverage</h2>
+  <ul>
+    <li><strong>No redesign was implemented.</strong> This report and its evidence capture the current state only.</li>
+    <li><strong>Live timeout/cooldown:</strong> the 15 s automatic timeout and 3-hour cooldown were verified via the headless policy test path (10/10 PASS) and code inspection, not by waiting out a live 15 s popup in this audit pass. Live checks covered real mouse NO/YES, focus cycling, and keyboard outcomes.</li>
+    <li><strong>Disabled state:</strong> implemented only during the 140 ms fade-out and therefore not captured as a stable standalone screenshot; findings are from source inspection. The line 1317 palette bug is code-confirmed.</li>
+    <li><strong>Hover timing:</strong> nominal 95 ms transition was not reached in the captured environment; measured settle was ~0.7–1.4 s. Cause attribution (per-frame GDI+ + UpdateLayeredWindow cost and dtMs clamp) is inferred from code + timing; a frame-time profile was not performed.</li>
+    <li><strong>Environment:</strong> one display, 1366×768, 96 DPI (100%), Windows 11, .NET Framework 4.8.1. Multi-monitor, mixed-DPI and 200%/300% scaling were not live-tested; behavior is described from code.</li>
+    <li><strong>YouTube / media / exclusive fullscreen:</strong> this audit used a neutral borderless full-screen fixture. Overlay appeared above it without focus theft or keyboard interception. YouTube playback continuity, audio non-interruption and true exclusive Direct3D fullscreen were not re-verified in this audit pass.</li>
+    <li><strong>Icon contact sheet:</strong> extracted through reflection from the same compiled executable; icons are rendered at 96 DPI logical size. The individual master PNGs are the 176×176 direct outputs of <code>ActivityIcons.Render</code>, not external assets.</li>
+    <li><strong>No private code or credentials</strong> are included in this report; only technical descriptions, value tables, references and screenshots are provided.</li>
+  </ul>
+</section>
+
+<section id="manifest">
+  <h2>9. Evidence manifest</h2>
+  <p><strong>Local report:</strong> <code>GTA-SA-RE\reports\ghost-assistant-ui-audit.html</code><br>
+     <strong>Local raw evidence:</strong> <code>GTA-SA-RE\reports\ghost-activity-ui-audit-evidence\</code> (30 PNGs + <code>audit-measurements.json</code>)<br>
+     <strong>Audit harness:</strong> <code>GTA-SA-RE\tools\ghost-activity\audit_ui.ps1</code>, <code>audit_backdrop.ps1</code>, <code>build_audit_sheets.ps1</code>; logs in <code>logs\activity-ui-audit-run3.log</code>, <code>logs\activity-ui-audit-measurements.json</code>.</p>
+  <details>
+    <summary>PNG files shown in this report (30)</summary>
+    <ul>
+      <li><strong>Dialog captures (8):</strong> <code>desktop-popup-normal-full.png</code>, <code>popup-normal.png</code>, <code>popup-hover-yes.png</code>, <code>popup-hover-no.png</code>, <code>popup-pressed-yes.png</code>, <code>popup-pressed-no.png</code>, <code>popup-focus-yes.png</code>, <code>popup-focus-no.png</code>.</li>
+      <li><strong>Comparison sheets (4):</strong> <code>dialog-states-contact-sheet.png</code>, <code>button-states-zoom.png</code>, <code>icon-family-contact-sheet.png</code>, <code>icon-family-actual-size-strip.png</code>.</li>
+      <li><strong>Icon masters (9, 176×176):</strong> <code>icon-{launch,install,compile,restart,test,cleanup,edit,installer,generic}-master-176.png</code>.</li>
+      <li><strong>Icon actual renders (9, 44×44):</strong> <code>icon-{launch,install,compile,restart,test,cleanup,edit,installer,generic}-actual-44.png</code>.</li>
+    </ul>
+  </details>
+  <p class="dim">Build audited: <code>ghost-activity.exe</code> 883,712 bytes, SHA-256 <code>815C8A89FF13325437E8CBE3BBB1F8D58964E3F0850DAF93066072BF8702FE71</code>. Policy suite: <code>logs\activity-policy-headless.log</code> 10/10 PASS. Generated 2026-12-18 UTC.</p>
+</section>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    GHOST//ASSISTANT availability popup audit — investigation only; no redesign applied. Screenshots generated from the live Windows overlay over a neutral full-screen audit backdrop.
+  </div>
+</footer>
+</body>
+</html>
